@@ -14,7 +14,12 @@ export TERRAFORM_PROVIDER_SOURCE ?= bpg/proxmox
 export TERRAFORM_PROVIDER_REPO ?= https://github.com/bpg/terraform-provider-proxmox.git
 export TERRAFORM_PROVIDER_VERSION ?= 0.126.0
 export TERRAFORM_PROVIDER_DOWNLOAD_NAME ?= terraform-provider-proxmox
-export TERRAFORM_PROVIDER_DOWNLOAD_URL_PREFIX ?= https://github.com/bpg/$(TERRAFORM_PROVIDER_DOWNLOAD_NAME)/releases/download//v$(TERRAFORM_PROVIDER_VERSION) 
+# The provider binary is the build of our fork of bpg/terraform-provider-proxmox
+# (cloudquarter-io/terraform-provider-proxmox, tag cq-v<version>-<revision>): the
+# upstream version with the fork's changes, under the upstream's file names. The
+# schema and the docs are the upstream's, which the fork does not change.
+export TERRAFORM_PROVIDER_FORK_REVISION ?= 1
+export TERRAFORM_PROVIDER_DOWNLOAD_URL_PREFIX ?= https://github.com/cloudquarter-io/$(TERRAFORM_PROVIDER_DOWNLOAD_NAME)/releases/download/cq-v$(TERRAFORM_PROVIDER_VERSION)-$(TERRAFORM_PROVIDER_FORK_REVISION)
 export TERRAFORM_NATIVE_PROVIDER_BINARY ?= terraform-provider-proxmox_v0.126.0
 export TERRAFORM_DOCS_PATH ?= docs/resources
 
