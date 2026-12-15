@@ -18,7 +18,7 @@ export TERRAFORM_PROVIDER_DOWNLOAD_NAME ?= terraform-provider-proxmox
 # (cloudquarter-io/terraform-provider-proxmox, tag cq-v<version>-<revision>): the
 # upstream version with the fork's changes, under the upstream's file names. The
 # schema and the docs are the upstream's, which the fork does not change.
-export TERRAFORM_PROVIDER_FORK_REVISION ?= 12
+export TERRAFORM_PROVIDER_FORK_REVISION ?= 13
 export TERRAFORM_PROVIDER_DOWNLOAD_URL_PREFIX ?= https://github.com/cloudquarter-io/$(TERRAFORM_PROVIDER_DOWNLOAD_NAME)/releases/download/cq-v$(TERRAFORM_PROVIDER_VERSION)-$(TERRAFORM_PROVIDER_FORK_REVISION)
 export TERRAFORM_NATIVE_PROVIDER_BINARY ?= terraform-provider-proxmox_v0.126.0
 export TERRAFORM_DOCS_PATH ?= docs/resources
