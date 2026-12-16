@@ -8,6 +8,7 @@ import (
 	"github.com/crossplane/crossplane-runtime/v2/pkg/meta"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/test"
 	"github.com/google/go-cmp/cmp"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/valkiriaaquatica/provider-proxmox-bpg/apis/namespaced/virtualenvironmentvm/v1alpha1"
@@ -25,6 +26,13 @@ func vm(vmID float64, annotations map[string]string) *v1alpha1.EnvironmentVM {
 	if vmID != 0 {
 		mg.Spec.ForProvider.VMID = &vmID
 	}
+	return mg
+}
+
+// deleting marks the managed resource as being deleted.
+func deleting(mg *v1alpha1.EnvironmentVM) *v1alpha1.EnvironmentVM {
+	now := metav1.Now()
+	mg.SetDeletionTimestamp(&now)
 	return mg
 }
 
@@ -54,35 +62,32 @@ func TestResumeLostCreate(t *testing.T) {
 		"NoCreateYet": {
 			mg: vm(100000025, nil),
 		},
-		"LostCreateNamesItsVMID": {
-			mg: vm(100000025, lost()),
-			want: map[string]string{
-				meta.AnnotationKeyExternalCreateSucceeded: earlier,
-				meta.AnnotationKeyExternalName:            "100000025",
-			},
+		"LostCreateWithVMID": {
+			mg:   vm(100000025, lost()),
+			want: map[string]string{meta.AnnotationKeyExternalCreateSucceeded: earlier},
 		},
 		"LostCreateKeepsItsExternalName": {
 			mg: vm(100000025, map[string]string{
 				meta.AnnotationKeyExternalCreateSucceeded: earlier,
 				meta.AnnotationKeyExternalCreatePending:   later,
-				meta.AnnotationKeyExternalName:            "100000025",
+				meta.AnnotationKeyExternalName:            "100000099",
 			}),
 			want: map[string]string{
 				meta.AnnotationKeyExternalCreateSucceeded: earlier,
-				meta.AnnotationKeyExternalName:            "100000025",
+				meta.AnnotationKeyExternalName:            "100000099",
 			},
 		},
 		"LostCreateWithoutVMID": {
 			mg: vm(0, lost()),
 		},
+		"LostCreateBeingDeleted": {
+			mg: deleting(vm(100000025, lost())),
+		},
 		"UpdateFails": {
 			mg:        vm(100000025, lost()),
 			updateErr: errBoom,
-			want: map[string]string{
-				meta.AnnotationKeyExternalCreateSucceeded: earlier,
-				meta.AnnotationKeyExternalName:            "100000025",
-			},
-			wantErr: true,
+			want:      map[string]string{meta.AnnotationKeyExternalCreateSucceeded: earlier},
+			wantErr:   true,
 		},
 	}
 	for name, tc := range cases {

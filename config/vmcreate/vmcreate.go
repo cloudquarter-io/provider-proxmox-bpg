@@ -3,7 +3,6 @@ package vmcreate
 
 import (
 	"context"
-	"strconv"
 
 	"github.com/crossplane/crossplane-runtime/v2/pkg/errors"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/meta"
@@ -15,14 +14,13 @@ import (
 
 // NewResumeLostCreate returns the initializer of a VM managed resource.
 //
-// When the result of a create is not recorded, Crossplane refuses to go on: the
-// external name of a resource the remote side names may never have been saved,
-// and a second create would leave the first resource behind. A VM that names
-// its VMID is named before the create, and Proxmox makes no second VM on a
-// VMID, so the initializer gives the managed resource its VMID as external name
-// and removes the create's pending mark. The next observe then finds the VM the
-// lost create made, or finds none and creates it. A VM whose VMID Proxmox
-// picks stays refused.
+// When the result of a create is not recorded, Crossplane refuses to go on: a
+// second create of a resource the remote side names could leave the first one
+// behind. A VM whose spec.forProvider sets its VMID cannot have a second VM:
+// Proxmox refuses a clone onto a VMID it has. So the initializer removes the
+// create's pending mark, as crossplane-runtime does for a resource with a
+// deterministic external name, and the VM is created when it is missing. A VM
+// whose VMID Proxmox picks stays refused, and so does a VM being deleted.
 func NewResumeLostCreate(kube client.Client) managed.Initializer {
 	return &resumeLostCreate{kube: kube}
 }
@@ -32,7 +30,7 @@ type resumeLostCreate struct {
 }
 
 func (r *resumeLostCreate) Initialize(ctx context.Context, mg xpresource.Managed) error {
-	if !meta.ExternalCreateIncomplete(mg) {
+	if !meta.ExternalCreateIncomplete(mg) || meta.WasDeleted(mg) {
 		return nil
 	}
 	tr, ok := mg.(resource.Terraformed)
@@ -43,12 +41,8 @@ func (r *resumeLostCreate) Initialize(ctx context.Context, mg xpresource.Managed
 	if err != nil {
 		return errors.Wrap(err, "cannot get the parameters of the managed resource")
 	}
-	vmID, ok := params["vm_id"].(float64)
-	if !ok || vmID <= 0 {
+	if vmID, ok := params["vm_id"].(float64); !ok || vmID <= 0 {
 		return nil
-	}
-	if meta.GetExternalName(mg) == "" {
-		meta.SetExternalName(mg, strconv.FormatInt(int64(vmID), 10))
 	}
 	meta.RemoveAnnotations(mg, meta.AnnotationKeyExternalCreatePending)
 	return errors.Wrap(r.kube.Update(ctx, mg), "cannot update the managed resource")
