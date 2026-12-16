@@ -3,6 +3,7 @@ package vmcreate
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/crossplane/crossplane-runtime/v2/pkg/errors"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/meta"
@@ -13,6 +14,9 @@ import (
 
 	"github.com/valkiriaaquatica/provider-proxmox-bpg/apis/namespaced/virtualenvironmentvm/v1alpha1"
 )
+
+// started is when the provider process started in these tests, before every create.
+var started = time.Date(2026, 12, 16, 16, 0, 0, 0, time.UTC)
 
 const (
 	earlier = "2026-12-16T16:15:50Z"
@@ -49,6 +53,8 @@ func TestResumeLostCreate(t *testing.T) {
 	cases := map[string]struct {
 		mg        *v1alpha1.EnvironmentVM
 		updateErr error
+		// since is when the process started, started when zero.
+		since time.Time
 		// want is the annotations the managed resource is updated with, nil when it is not updated.
 		want    map[string]string
 		wantErr bool
@@ -83,6 +89,14 @@ func TestResumeLostCreate(t *testing.T) {
 		"LostCreateBeingDeleted": {
 			mg: deleting(vm(100000025, lost())),
 		},
+		"LostCreateOfAnEarlierProcess": {
+			mg:    vm(100000025, lost()),
+			since: time.Date(2026, 12, 16, 16, 20, 0, 0, time.UTC),
+		},
+		"LostCreateInTheSecondTheProcessStarted": {
+			mg:    vm(100000025, lost()),
+			since: time.Date(2026, 12, 16, 16, 16, 34, 500000000, time.UTC),
+		},
 		"UpdateFails": {
 			mg:        vm(100000025, lost()),
 			updateErr: errBoom,
@@ -97,7 +111,11 @@ func TestResumeLostCreate(t *testing.T) {
 				updated = obj.GetAnnotations()
 				return tc.updateErr
 			}}
-			err := NewResumeLostCreate(kube).Initialize(context.Background(), tc.mg)
+			since := tc.since
+			if since.IsZero() {
+				since = started
+			}
+			err := (&resumeLostCreate{kube: kube, since: since}).Initialize(context.Background(), tc.mg)
 			if (err != nil) != tc.wantErr {
 				t.Fatalf("Initialize() error = %v, want error %t", err, tc.wantErr)
 			}
@@ -108,5 +126,13 @@ func TestResumeLostCreate(t *testing.T) {
 				t.Errorf("the create is still incomplete after Initialize")
 			}
 		})
+	}
+}
+
+// TestProcessStart keeps the initializer the provider builds on the time its process started.
+func TestProcessStart(t *testing.T) {
+	r, ok := NewResumeLostCreate(&test.MockClient{}).(*resumeLostCreate)
+	if !ok || !r.since.Equal(processStart) {
+		t.Fatalf("NewResumeLostCreate() = %#v, want an initializer since the process start %v", r, processStart)
 	}
 }
