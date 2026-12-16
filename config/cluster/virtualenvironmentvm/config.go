@@ -2,6 +2,8 @@ package virtualenvironmentvm
 
 import (
 	ujconfig "github.com/crossplane/upjet/v2/pkg/config"
+
+	"github.com/valkiriaaquatica/provider-proxmox-bpg/config/vmcreate"
 )
 
 // Configure configures resources for the virtual environment group
@@ -15,5 +17,6 @@ func Configure(p *ujconfig.Provider) {
 		r.LateInitializer = ujconfig.LateInitializer{
 			ConditionalIgnoredFields: []string{"node_name"},
 		}
+		r.InitializerFns = append(r.InitializerFns, vmcreate.NewResumeLostCreate)
 	})
 }
